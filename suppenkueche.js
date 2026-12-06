@@ -46,8 +46,8 @@
     ...POT_UPGRADES,
     { id: 'linsen', icon: '🫘', name: 'Rezept: Linsensuppe', max: 1, cost: [180],             desc: l => l ? 'Auf der Karte (5,50 €)' : 'Neue Suppe für 5,50 €' },
     { id: 'gulasch',icon: '🥩', name: 'Rezept: Gulasch',     max: 1, cost: [700],             desc: l => l ? 'Auf der Karte (7,50 €)' : 'Neue Suppe für 7,50 €' },
-    { id: 'electro1', icon: '📻', name: 'Electro-Track: Glühwein-Beat', max: 1, cost: [300],      desc: l => l ? 'Im Küchenradio auswählbar' : 'Neuer Track fürs Küchenradio' },
-    { id: 'electro2', icon: '📻', name: 'Electro-Track: Spritzenhaus-Rave', max: 1, cost: [900],  desc: l => l ? 'Im Küchenradio auswählbar' : 'Neuer Track fürs Küchenradio' },
+    { id: 'electro1', icon: '📻', name: 'Electro-Track: Glühwein-Beat', max: 1, cost: [250],      desc: l => l ? 'Im Küchenradio auswählbar' : 'Neuer Track fürs Küchenradio' },
+    { id: 'electro2', icon: '📻', name: 'Electro-Track: Spritzenhaus-Rave', max: 1, cost: [350],  desc: l => l ? 'Im Küchenradio auswählbar' : 'Neuer Track fürs Küchenradio' },
     { id: 'deko',   icon: '✨', name: 'Deko & Lichter',      max: 4, cost: [80, 260, 800, 2400], desc: l => 'Mehr Kundschaft, mehr Geduld (Stufe ' + l + ')' },
     { id: 'hCut',   icon: '🧑‍🍳', name: 'Helfer: Kochen', max: 1, cost: [1200], helper: true, desc: l => 'Schneidet, kocht und füllt in den Warmhaltetopf um' },
     { id: 'hServe', icon: '🥣', name: 'Helfer: Schöpfen & Servieren', max: 1, cost: [1800], helper: true, desc: l => 'Bedient Gäste aus dem Warmhaltetopf' },
@@ -219,8 +219,8 @@
     const MUS = window.SKMusic || null;
     const RADIO_ST = [
       { id: 'xmas', icon: '🎄', name: 'Weihnachtsmusik', desc: () => (MUS ? MUS.songCount : 17) + ' Lieder im Wechsel' },
-      { id: 'electro1', icon: '⚡', name: 'Electro: Glühwein-Beat', need: 'electro1', cost: 300 },
-      { id: 'electro2', icon: '⚡', name: 'Electro: Spritzenhaus-Rave', need: 'electro2', cost: 900 },
+      { id: 'electro1', icon: '⚡', name: 'Electro: Glühwein-Beat', need: 'electro1', cost: 250 },
+      { id: 'electro2', icon: '⚡', name: 'Electro: Spritzenhaus-Rave', need: 'electro2', cost: 350 },
       { id: 'off', icon: '🔇', name: 'Radio aus', desc: () => 'Nur Küchengeräusche' }
     ];
     const stationOK = id => { const st = RADIO_ST.find(r => r.id === id); return !!st && (!st.need || lv(st.need) > 0); };
