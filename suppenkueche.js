@@ -17,9 +17,9 @@
 
   // ---------- Suppen ----------
   const SOUPS = {
-    kuerbis: { name: 'Kürbissuppe', icon: '🎃', price: 4,  cut: 3.2, cook: 10.5, color: '#f08a24', lock: 0 },
-    linsen:  { name: 'Linsensuppe', icon: '🫘', price: 5.5, cut: 3.8, cook: 14,   color: '#8a5a2b', lock: 1 },
-    gulasch: { name: 'Gulasch',     icon: '🥩', price: 7.5, cut: 4.5, cook: 17.5, color: '#a8321e', lock: 2 }
+    kuerbis: { name: 'Pastinake-Bratapfel',     icon: '🍎', price: 4,   cut: 3.2, cook: 10.5, color: '#c98a4b', lock: 0 },   // Kennung bleibt wegen Spielstand
+    linsen:  { name: 'Blumenkohl trifft Orient', icon: '🥦', price: 5.5, cut: 3.8, cook: 14,   color: '#e3b52c', lock: 1 },
+    gulasch: { name: 'Tomatensuppe',            icon: '🍅', price: 7.5, cut: 4.5, cook: 17.5, color: '#d2381f', lock: 2 }
   };
   const SOUP_IDS = Object.keys(SOUPS);
 
@@ -44,8 +44,8 @@
     { id: 'tray',   icon: '🍽️', name: 'Tablett',             max: 2, cost: [300, 600],        desc: l => (1 + l) + ' Schale(n) auf einmal tragen' },
     { id: 'stove2', icon: '🔥', name: 'Zweite Herdplatte',   max: 1, cost: [500],             desc: l => l ? 'Zwei Töpfe gleichzeitig' : 'Nur ein Topf' },
     ...POT_UPGRADES,
-    { id: 'linsen', icon: '🫘', name: 'Rezept: Linsensuppe', max: 1, cost: [180],             desc: l => l ? 'Auf der Karte (5,50 €)' : 'Neue Suppe für 5,50 €' },
-    { id: 'gulasch',icon: '🥩', name: 'Rezept: Gulasch',     max: 1, cost: [700],             desc: l => l ? 'Auf der Karte (7,50 €)' : 'Neue Suppe für 7,50 €' },
+    { id: 'linsen', icon: '🥦', name: 'Rezept: Blumenkohl trifft Orient', max: 1, cost: [180],             desc: l => l ? 'Auf der Karte (5,50 €)' : 'Neue Suppe für 5,50 €' },
+    { id: 'gulasch',icon: '🍅', name: 'Rezept: Tomatensuppe', max: 1, cost: [700],             desc: l => l ? 'Auf der Karte (7,50 €)' : 'Neue Suppe für 7,50 €' },
     { id: 'electro1', icon: '📻', name: 'Electro-Track: Glühwein-Beat', max: 1, cost: [250],      desc: l => l ? 'Im Küchenradio auswählbar' : 'Neuer Track fürs Küchenradio' },
     { id: 'electro2', icon: '📻', name: 'Electro-Track: Spritzenhaus-Rave', max: 1, cost: [350],  desc: l => l ? 'Im Küchenradio auswählbar' : 'Neuer Track fürs Küchenradio' },
     { id: 'deko',   icon: '✨', name: 'Deko & Lichter',      max: 4, cost: [80, 260, 800, 2400], desc: l => 'Mehr Kundschaft, mehr Geduld (Stufe ' + l + ')' },
