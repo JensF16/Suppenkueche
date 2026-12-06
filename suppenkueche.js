@@ -810,9 +810,12 @@
         ${resuming
           ? `<button class="sk-btn" data-a="next">▶ Markttag ${S.day} fortsetzen</button>`
           : `<button class="sk-btn" data-a="next">▶ Markttag ${S.day} starten</button>
-        <button class="sk-btn sec" data-a="shop">${DEV ? '🛠 DEV: Ausbauten & Markttag' : '🛒 Ausbauen & Helfer'}</button>`}`;
+        <button class="sk-btn sec" data-a="shop">${DEV ? '🛠 DEV: Ausbauten & Markttag' : '🛒 Ausbauen & Helfer'}</button>`}
+        ${opts.onBackup && !DEV ? '<button class="sk-btn sec" data-a="backup">💾 Spielstand sichern</button>' : ''}`;
       card.querySelector('[data-a=next]').onclick = resuming ? resumeDay : startDay;
       if (!resuming) card.querySelector('[data-a=shop]').onclick = showShop;
+      const bk = card.querySelector('[data-a=backup]');
+      if (bk) bk.onclick = () => { save(); opts.onBackup(); };   // Seite baut daraus den Übertragungs-Link
       ov.hidden = false;
     }
 
