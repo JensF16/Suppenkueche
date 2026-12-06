@@ -1,7 +1,7 @@
 /* ==========================================================
    SUPPENKÜCHE AALEN – Geräusche
    Alle Geräusche werden mit WebAudio im Browser erzeugt: keine Sound-Dateien, keine fremden Aufnahmen, keine Lizenzen.
-   Tonale Geräusche (Ding, Gong, Kasse, Glocke) liegen in C-Dur, damit sie später zur Musik passen.
+   Tonale Geräusche (Ding, Gong, Glocke, Fanfare) liegen in C-Dur, damit sie später zur Musik passen.
 
    SKSound.unlock()            nach einer Berührung aufrufen (iPhone gibt Ton erst danach frei)
    SKSound.play(name, vol)     einzelnes Geräusch, vol 0…1 (Helfer z. B. leiser)
@@ -17,7 +17,7 @@
   let on = true;
   try { on = localStorage.getItem(KEY) !== '0'; } catch (e) {}
 
-  let ac = null, master = null, sfx = null, music = null, noiseBuf = null;
+  let ac = null, master = null, sfx = null, music = null, noiseBuf = null, brownBuf = null;
   const loops = {};
   const lastPlay = {};
   let voices = 0;
@@ -44,6 +44,9 @@
     noiseBuf = ac.createBuffer(1, len, ac.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    brownBuf = ac.createBuffer(1, len, ac.sampleRate);
+    const b = brownBuf.getChannelData(0); let last = 0;
+    for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; b[i] = last * 3.5; }
     return true;
   }
   function unlock() {
@@ -100,20 +103,36 @@
     tone(out, { f: f * 2.76, t, a: 0.002, d: d * 0.4, v: v * 0.22 });
     tone(out, { f: f * 5.4, t, a: 0.001, d: d * 0.18, v: v * 0.08 });
   }
+  // eine Münze: kurzes Klicken plus drei unharmonische Teiltöne
+  function clink(out, t, v) {
+    const f = rnd(2300, 4200);
+    tone(out, { f, t, a: 0.001, d: rnd(0.05, 0.14), v });
+    tone(out, { f: f * 1.47, t, a: 0.001, d: rnd(0.04, 0.09), v: v * 0.6 });
+    tone(out, { f: f * 2.09, t, a: 0.001, d: rnd(0.02, 0.05), v: v * 0.35 });
+    noise(out, { t, a: 0.001, d: 0.012, v: v * 0.8, type: 'highpass', f: 5000 });
+  }
   function coins(out, t, n, v) {
-    for (let i = 0; i < n; i++) tone(out, { f: rnd(2500, 3500), t: t + i * 0.055 + rnd(0, 0.015), a: 0.001, d: 0.09, v });
+    for (let i = 0; i < n; i++) clink(out, t + i * rnd(0.04, 0.07), v * rnd(0.7, 1));
   }
 
   // ---------- Geräusche ----------
   // gap: Mindestabstand in Sekunden zwischen zwei gleichen Geräuschen; low: wird bei vielen Stimmen weggelassen
   const SOUNDS = {
-    chop: { gap: 0.06, low: true, fn(o, t) {                       // Messer auf dem Brett
-      noise(o, { t, a: 0.002, d: 0.05, v: 0.45, f: rnd(1900, 2600), q: 1.2 });
-      tone(o, { f: rnd(170, 210), f2: 110, t, a: 0.002, d: 0.06, v: 0.4 });
+    chop: { gap: 0.06, low: true, n: 0, fn(o, t) {                 // Messer: Schnitt, Klopfen auf dem Brett, ab und zu Kratzen
+      this.n++;
+      noise(o, { t, a: 0.002, d: 0.035, v: 0.32, f: 6500, f2: 2600, q: 1.5 });            // Klinge geht durch
+      for (let i = 0; i < 3; i++) noise(o, { t: t + rnd(0, 0.03), a: 0.001, d: 0.008, v: 0.18, type: 'highpass', f: 3500 });   // knackiges Gemüse
+      noise(o, { t: t + 0.03, a: 0.002, d: 0.04, v: 0.22, f: rnd(1600, 2200), q: 1 });     // Klinge trifft das Brett
+      tone(o, { f: rnd(150, 190), f2: 100, t: t + 0.03, a: 0.002, d: 0.05, v: 0.22 });      // leises Klopfen
+      if (this.n % 4 === 0) noise(o, { t: t + 0.07, a: 0.03, d: 0.16, v: 0.16, f: 2400, f2: 3600, q: 2.5 });   // Zutaten zusammenkratzen
     } },
-    bubble: { gap: 0.03, low: true, fn(o, t) {                     // Blubbern im Kochtopf
-      const f = rnd(220, 420);
-      tone(o, { f, f2: f * 1.8, t, a: 0.006, d: 0.07, v: 0.16 });
+    bubble: { gap: 0.03, low: true, fn(o, t) {                     // Blubbern im Kochtopf: kleine und große Blasen, oft mehrere
+      const n = Math.random() < 0.4 ? 2 + Math.floor(Math.random() * 2) : 1;
+      for (let i = 0; i < n; i++) {
+        const big = Math.random() < 0.35;
+        const f = big ? rnd(140, 280) : rnd(450, 1000);
+        tone(o, { f, f2: f * rnd(1.6, 2.8), t: t + i * rnd(0.03, 0.08), a: 0.004, d: big ? rnd(0.07, 0.12) : rnd(0.025, 0.05), v: big ? 0.2 : 0.11 });
+      }
     } },
     plop: { gap: 0.08, fn(o, t) {                                  // Zutaten in den Topf
       tone(o, { f: 420, f2: 110, t, a: 0.005, d: 0.16, v: 0.45 });
@@ -140,12 +159,35 @@
       tone(o, { type: 'triangle', f: N.C6, t: t + 0.11, a: 0.005, d: 0.45, v: 0.22 });
     } },
     coins: { gap: 0.08, fn(o, t) { coins(o, t, 3, 0.1); } },       // Trinkgeld
-    angry: { gap: 0.15, fn(o, t) {                                 // Gast geht verärgert
-      tone(o, { type: 'sawtooth', f: 150, f2: 95, t, a: 0.02, d: 0.28, v: 0.2, lp: 700 });
+    sigh: { gap: 0.3, fn(o, t) {                                   // Gast geht: hörbares Ausatmen „haaah“ mit fallender Stimme
+      const f0 = rnd(130, 240), dur = rnd(0.65, 0.85);
+      const formants = [[rnd(650, 800), 520], [rnd(1100, 1300), 880], [2500, 2300]];   // Vokal „a“ → „o“
+      const voice = ac.createOscillator(); voice.type = 'sawtooth';
+      voice.frequency.setValueAtTime(f0 * 1.12, t); voice.frequency.exponentialRampToValueAtTime(f0 * 0.78, t + dur);
+      const breath = ac.createBufferSource(); breath.buffer = noiseBuf;
+      const vg = ac.createGain(), bg = ac.createGain(), g = ac.createGain();
+      vg.gain.value = 0.05; bg.gain.value = 0.55;
+      voice.connect(vg); breath.connect(bg);
+      formants.forEach(([f1, f2], i) => {
+        const fl = ac.createBiquadFilter(); fl.type = 'bandpass'; fl.Q.value = i === 2 ? 6 : 9;
+        fl.frequency.setValueAtTime(f1, t); fl.frequency.linearRampToValueAtTime(f2, t + dur);
+        vg.connect(fl); bg.connect(fl);
+        const fg = ac.createGain(); fg.gain.value = i === 2 ? 0.3 : 1; fl.connect(fg); fg.connect(g);
+      });
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.5, t + 0.09);
+      g.gain.linearRampToValueAtTime(0.32, t + dur * 0.55);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      g.connect(o);
+      voice.start(t); breath.start(t, Math.random() * 1.2);
+      track(voice, t + dur + 0.05); track(breath, t + dur + 0.05);
     } },
-    cash: { gap: 0.1, fn(o, t) {                                   // Kasse: Klick und Akkord C–E–G
-      noise(o, { t, a: 0.001, d: 0.04, v: 0.18, type: 'highpass', f: 3000 });
-      bell(o, N.C6, t + 0.03, 0.18, 0.6); bell(o, N.E6, t + 0.06, 0.15, 0.6); bell(o, N.G6, t + 0.09, 0.12, 0.7);
+    cash: { gap: 0.1, fn(o, t) {                                   // Kasse: Schublade auf, Münzen klimpern hinein, Schublade zu
+      noise(o, { t, a: 0.02, d: 0.12, v: 0.22, type: 'lowpass', f: 350, f2: 900 });          // Schublade gleitet auf
+      tone(o, { f: 2900, t: t + 0.01, a: 0.001, d: 0.25, v: 0.05 });                          // kleines Glöckchen der Kasse
+      for (let i = 0; i < 7; i++) clink(o, t + 0.08 + rnd(0, 0.24), rnd(0.06, 0.11));
+      noise(o, { t: t + 0.36, a: 0.003, d: 0.08, v: 0.3, type: 'lowpass', f: 500 });          // Schublade zu
+      tone(o, { f: 110, f2: 80, t: t + 0.36, a: 0.003, d: 0.07, v: 0.25 });
     } },
     bin: { gap: 0.1, fn(o, t) {                                    // Mülleimer: Plumps und Deckel
       noise(o, { t, a: 0.003, d: 0.14, v: 0.4, type: 'lowpass', f: 600 });
@@ -184,6 +226,17 @@
 
   // ---------- Dauergeräusche ----------
   const LOOPS = {
+    simmer: { vol: 0.16, make() {                                  // leises Köcheln unter den einzelnen Blasen
+      const src = ac.createBufferSource(); src.buffer = brownBuf; src.loop = true;
+      const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 520;
+      const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 90;
+      const wob = ac.createGain(); wob.gain.value = 0.75;
+      const lfo = ac.createOscillator(), depth = ac.createGain();   // leichtes Wogen, damit es nicht rauscht wie ein Ventilator
+      lfo.frequency.value = 0.9; depth.gain.value = 0.25; lfo.connect(depth); depth.connect(wob.gain); lfo.start();
+      const g = ac.createGain(); g.gain.value = 0;
+      src.connect(lp); lp.connect(hp); hp.connect(wob); wob.connect(g); g.connect(sfx); src.start();
+      return g;
+    } },
     hiss: { vol: 0.09, make() {                                    // Zischen vor dem Anbrennen
       const src = ac.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
       const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2400;
