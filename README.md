@@ -12,6 +12,7 @@ Schneiden, kochen, schöpfen, servieren, kassieren – und mit den Einnahmen Aus
 | --- | --- |
 | `index.html` | Seite, Namensabfrage, Rangliste |
 | `suppenkueche.js` | das Spiel (Modul `SuppenkuecheAalen`) |
+| `sound.js` | Geräusche, mit WebAudio im Browser erzeugt (keine Sound-Dateien) |
 
 Herausgelöst aus der Spielesammlung `JensF16/fun-engine_test` (dort Stand v0.12).
 

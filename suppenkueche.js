@@ -205,6 +205,12 @@
     const fmtEur = n => n.toLocaleString('de-DE', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' €';
     function toast(text, x, y) { toasts.push({ text, x: x == null ? P.x : x, y: y == null ? P.y - 46 : y, t: 0 }); }
     function pop(text, x, y, color) { pops.push({ text, x, y, t: 0, color: color || '#ffd84a' }); }
+    // ---------- Geräusche (sound.js, fehlt die Datei, bleibt das Spiel stumm) ----------
+    const SND = window.SKSound || { play() {}, setLoop() {}, silence() {} };
+    const sfx = (name, vol) => SND.play(name, vol);
+    const HV = 0.45;                                          // Helfer sind leiser als die eigene Figur
+    let chopAcc = 0, scrubAcc = 0, hChopAcc = 0, hScrubAcc = 0;   // Takt für Schneiden und Putzen
+    function warn(text, x, y) { toast(text, x, y); sfx('error'); }
 
     // ---------- Aktionen der Figur ----------
     function goTo(task, spot) {
@@ -214,7 +220,7 @@
 
     function onArrive(task) {
       if (task.type === 'cut') {
-        if (P.carry.length) { toast(P.carry[0].kind === 'chopped' ? 'Erst ablegen oder in den Topf' : 'Hände voll!'); P.task = null; return; }
+        if (P.carry.length) { warn(P.carry[0].kind === 'chopped' ? 'Erst ablegen oder in den Topf' : 'Hände voll!'); P.task = null; return; }
         if (board.soup && board.soup !== task.soup && board.prog > 0) board.prog = 0;   // andere Zutat: neu anfangen
         board.soup = task.soup;
         task.working = true;                                                           // Schneiden läuft in update()
@@ -223,63 +229,63 @@
         const ch = P.carry[0];
         if (pt.st === 'burnt') { task.working = true; return; }                        // putzen
         if (ch && ch.kind === 'chopped') {
-          if (pt.st !== 'empty') { toast('Topf ist nicht leer – Zutaten auf die Ablage'); P.task = null; return; }
+          if (pt.st !== 'empty') { warn('Topf ist nicht leer – Zutaten auf die Ablage'); P.task = null; return; }
           P.carry = []; pt.st = 'cooking'; pt.soup = ch.soup; pt.t = 0;
-          pop('Kocht!', POTS[task.i].cx, POTS[task.i].cy - 40, '#fff');
+          pop('Kocht!', POTS[task.i].cx, POTS[task.i].cy - 40, '#fff'); sfx('plop');
         } else if (ch && ch.kind === 'batch' && pt.st === 'empty') {
           // Suppe wieder zurück auf den Herd stellen
-          P.carry = []; pt.st = 'ready'; pt.soup = ch.soup; pt.portions = ch.n; pt.readyT = ch.readyT || 0;   // Anbrenn-Timer läuft weiter, wo er war
+          P.carry = []; pt.st = 'ready'; pt.soup = ch.soup; pt.portions = ch.n; pt.readyT = ch.readyT || 0; sfx('plop', 0.6);   // Anbrenn-Timer läuft weiter, wo er war
         } else if (pt.st === 'ready') {
-          if (P.carry.length) { toast('Hände voll!'); }
-          else { P.carry = [{ kind: 'batch', soup: pt.soup, n: pt.portions, readyT: pt.readyT }]; pt.st = 'empty'; pt.soup = null; pt.portions = 0; toast('Ab nach vorne in den Warmhaltetopf!'); }
-        } else if (pt.st === 'cooking') toast('Kocht noch …');
-        else toast(P.carry.length ? 'Erst Zutaten schneiden!' : 'Topf ist leer – erst schneiden');
+          if (P.carry.length) { warn('Hände voll!'); }
+          else { P.carry = [{ kind: 'batch', soup: pt.soup, n: pt.portions, readyT: pt.readyT }]; pt.st = 'empty'; pt.soup = null; pt.portions = 0; sfx('ladle'); toast('Ab nach vorne in den Warmhaltetopf!'); }
+        } else if (pt.st === 'cooking') warn('Kocht noch …');
+        else warn(P.carry.length ? 'Erst Zutaten schneiden!' : 'Topf ist leer – erst schneiden');
         P.task = null;
       } else if (task.type === 'serve') {
         const c = customers.find(c => c.id === task.cid && c.st === 'wait');
         if (!c) { P.task = null; return; }
         const bi = P.carry.findIndex(b => b.kind === 'bowl' && b.soup === c.soup);
-        if (bi < 0) { toast(P.carry.some(b => b.kind === 'bowl') ? 'Falsche Suppe – bestellt: ' + SOUPS[c.soup].icon : 'Keine Suppe dabei'); P.task = null; return; }
+        if (bi < 0) { warn(P.carry.some(b => b.kind === 'bowl') ? 'Falsche Suppe – bestellt: ' + SOUPS[c.soup].icon : 'Keine Suppe dabei'); P.task = null; return; }
         P.carry.splice(bi, 1);
         serveCustomer(c, false);
         P.task = null;
       } else if (task.type === 'ablage') {
         const ch = P.carry[0];
         if (ch && ch.kind === 'chopped') {
-          if (ablage.length >= ABLAGE_MAX) toast('Ablage ist voll');
-          else { ablage.push(ch.soup); P.carry = []; }
+          if (ablage.length >= ABLAGE_MAX) warn('Ablage ist voll');
+          else { ablage.push(ch.soup); P.carry = []; sfx('chop', 0.5); }
         } else if (!P.carry.length) {
-          if (ablage.length) P.carry = [{ kind: 'chopped', soup: ablage.shift() }];
-          else toast('Ablage ist leer');
-        } else toast('Hier nur Zutaten ablegen');
+          if (ablage.length) { P.carry = [{ kind: 'chopped', soup: ablage.shift() }]; sfx('chop', 0.5); }
+          else warn('Ablage ist leer');
+        } else warn('Hier nur Zutaten ablegen');
         P.task = null;
       } else if (task.type === 'warm') {
         const w = warm[task.i], ch = P.carry[0];
         if (ch && ch.kind === 'batch') {
-          if (w.soup && w.soup !== ch.soup) { toast('Hier ist ' + SOUPS[w.soup].name + ' drin'); }
-          else if (w.n >= warmCap()) { toast('Warmhaltetopf ist voll'); }
+          if (w.soup && w.soup !== ch.soup) { warn('Hier ist ' + SOUPS[w.soup].name + ' drin'); }
+          else if (w.n >= warmCap()) { warn('Warmhaltetopf ist voll'); }
           else {
             const k = Math.min(ch.n, warmCap() - w.n);
             w.soup = ch.soup; w.n += k; ch.n -= k;
-            pop('+' + k + ' Portionen', WARM[task.i].x, WARM[task.i].y - 34, '#9ff3e6');
+            pop('+' + k + ' Portionen', WARM[task.i].x, WARM[task.i].y - 34, '#9ff3e6'); sfx('pour');
             if (ch.n <= 0) P.carry = []; else toast('Rest: ' + ch.n + ' Portionen');
           }
-        } else if (!w.soup) { toast('Leer – erst Suppe vom Herd bringen'); }
-        else if (P.carry.some(c => c.kind !== 'bowl')) { toast('Hände voll!'); }
-        else if (P.carry.length >= carryMax()) { toast(carryMax() > 1 ? 'Tablett ist voll' : 'Du trägst schon eine Schale'); }
+        } else if (!w.soup) { warn('Leer – erst Suppe vom Herd bringen'); }
+        else if (P.carry.some(c => c.kind !== 'bowl')) { warn('Hände voll!'); }
+        else if (P.carry.length >= carryMax()) { warn(carryMax() > 1 ? 'Tablett ist voll' : 'Du trägst schon eine Schale'); }
         else {
           // pro Antippen genau eine Schale (so lassen sich auch verschiedene Suppen mischen)
-          P.carry.push({ kind: 'bowl', soup: w.soup }); w.n--;
+          P.carry.push({ kind: 'bowl', soup: w.soup }); w.n--; sfx('ladle');
           if (carryMax() > 1) pop('Schale ' + P.carry.length + '/' + carryMax(), WARM[task.i].x - 10, WARM[task.i].y - 34, '#fff');
           if (w.n <= 0) w.soup = null;
         }
         P.task = null;
       } else if (task.type === 'bin') {
-        if (P.carry.length) { P.carry = []; pop('Entsorgt', BIN.x + BIN.w / 2, BIN.y - 8, '#fff'); }   // alles Getragene weg
-        else toast('Hände sind leer');
+        if (P.carry.length) { P.carry = []; pop('Entsorgt', BIN.x + BIN.w / 2, BIN.y - 8, '#fff'); sfx('bin'); }   // alles Getragene weg
+        else warn('Hände sind leer');
         P.task = null;
       } else if (task.type === 'cash') {
-        if (cash > 0) { collectCash(false); } else toast('Kasse ist leer');
+        if (cash > 0) { collectCash(false); } else warn('Kasse ist leer');
         P.task = null;
       }
     }
@@ -292,11 +298,14 @@
       cash += amount; today.served++; S.served++;
       pop('+' + fmtEur(amount), c.x, CUST_Y - 52);
       if (!byHelper && tipShare > 0.3) pop('Trinkgeld!', c.x, CUST_Y - 70, '#9ff3e6');
+      sfx('serve', byHelper ? HV : 1);
+      if (tipShare > 0.3) sfx('coins', byHelper ? HV : 1);
     }
     function collectCash(byHelper) {
       if (cash <= 0) return;
       S.money += cash; today.earned += cash; S.total += cash;
       pop('+' + fmtEur(cash), KASSE.x + KASSE.w / 2, KASSE.y - 10);
+      if (phase === 'day') sfx('cash', byHelper ? 0.3 : 1);
       cash = 0;
     }
 
@@ -325,11 +334,11 @@
       for (let i = 0; i < potCount(); i++) {
         if (Math.hypot(x - POTS[i].cx, y - POTS[i].cy) < 40) { goTo({ type: 'pot', i }, POTS[i].spot); return; }
       }
-      if (inRect(x, y, STOVE) && potCount() < 2 && x > 258) { toast('Zweite Herdplatte im Ausbau-Shop', 300, 190); return; }
+      if (inRect(x, y, STOVE) && potCount() < 2 && x > 258) { warn('Zweite Herdplatte im Ausbau-Shop', 300, 190); return; }
       // Kisten
       for (const cr of CRATES) {
         if (inRect(x, y, cr, 3)) {
-          if (!unlockedSoups().includes(cr.soup)) { toast('Rezept im Ausbau-Shop freischalten', cr.x + 20, cr.y + 50); return; }
+          if (!unlockedSoups().includes(cr.soup)) { warn('Rezept im Ausbau-Shop freischalten', cr.x + 20, cr.y + 50); return; }
           if (P.task && P.task.type === 'cut' && P.task.soup === cr.soup && P.task.working) return;   // schneidet schon
           goTo({ type: 'cut', soup: cr.soup }, BOARD.spot); return;
         }
@@ -342,7 +351,7 @@
       // Warmhaltetöpfe an der Theke
       for (let i = 0; i < 3; i++) {
         if (Math.abs(x - WARM[i].x) < 30 && Math.abs(y - WARM[i].y) < 30) {
-          if (i >= warmCount()) { toast('Weiterer Warmhaltetopf im Ausbau-Shop', WARM[i].x - 60, WARM[i].y - 36); return; }
+          if (i >= warmCount()) { warn('Weiterer Warmhaltetopf im Ausbau-Shop', WARM[i].x - 60, WARM[i].y - 36); return; }
           goTo({ type: 'warm', i }, WARM[i].spot); return;
         }
       }
@@ -439,13 +448,14 @@
         const t = h.task;
         if (t.type === 'cut') {                                // schneiden (1,4× langsamer als du), Brett bleibt frei
           h.work += dt;
+          hChopAcc += dt; if (hChopAcc >= 0.3) { hChopAcc = 0; sfx('chop', HV * 0.7); }
           if (h.work >= cutTime(t.soup) * 1.4) { h.carry = { kind: 'chopped', soup: t.soup }; hDone(h); }
         } else if (t.type === 'pot') {                         // Zutaten in den Topf (wer zuerst kommt …)
           const pt = pots[t.i];
-          if (pt.st === 'empty' && h.carry && helperMayStart(h.carry.soup)) { pt.st = 'cooking'; pt.soup = h.carry.soup; pt.t = 0; h.carry = null; pop('Kocht!', POTS[t.i].cx, POTS[t.i].cy - 40, '#fff'); }
+          if (pt.st === 'empty' && h.carry && helperMayStart(h.carry.soup)) { pt.st = 'cooking'; pt.soup = h.carry.soup; pt.t = 0; h.carry = null; pop('Kocht!', POTS[t.i].cx, POTS[t.i].cy - 40, '#fff'); sfx('plop', HV); }
           hDone(h);
         } else if (t.type === 'ablage') {
-          if (h.carry && ablage.length < ABLAGE_MAX) { ablage.push(h.carry.soup); h.carry = null; }
+          if (h.carry && ablage.length < ABLAGE_MAX) { ablage.push(h.carry.soup); h.carry = null; sfx('chop', HV * 0.5); }
           hDone(h);
         } else if (t.type === 'fromAblage') {
           const j = ablage.findIndex(helperMayStart);
@@ -455,17 +465,18 @@
           const pt = pots[t.i];
           if (pt.st !== 'burnt') { hDone(h); return; }
           h.work += dt;
+          hScrubAcc += dt; if (hScrubAcc >= 0.18) { hScrubAcc = 0; sfx('scrub', HV); }
           if (h.work >= 1.6) { pt.st = 'empty'; pt.soup = null; pt.clean = 0; hDone(h); }
         } else if (t.type === 'take') {                        // fertige Suppe vom Herd nehmen
           const pt = pots[t.i];
-          if (pt.st === 'ready' && !h.carry) { h.carry = { kind: 'batch', soup: pt.soup, n: pt.portions, readyT: pt.readyT }; pt.st = 'empty'; pt.soup = null; pt.portions = 0; }
+          if (pt.st === 'ready' && !h.carry) { h.carry = { kind: 'batch', soup: pt.soup, n: pt.portions, readyT: pt.readyT }; pt.st = 'empty'; pt.soup = null; pt.portions = 0; sfx('ladle', HV); }
           hDone(h);
         } else if (t.type === 'warm') {                        // in den Warmhaltetopf umfüllen
           const w = warm[t.i], c = h.carry;
           if (c && c.kind === 'batch' && (w.soup === c.soup || (!w.soup && (singleSoup() || !inWarm(c.soup)))) && w.n < warmCap()) {
             const k = Math.min(c.n, warmCap() - w.n);
             w.soup = c.soup; w.n += k; c.n -= k;
-            pop('+' + k + ' Portionen', WARM[t.i].x, WARM[t.i].y - 34, '#9ff3e6');
+            pop('+' + k + ' Portionen', WARM[t.i].x, WARM[t.i].y - 34, '#9ff3e6'); sfx('pour', HV);
             if (c.n <= 0) h.carry = null;
           }
           hDone(h);
@@ -504,7 +515,7 @@
         const t = h.task;
         if (t.type === 'warm') {                               // eine Schale schöpfen
           const w = warm[t.i];
-          if (!h.carry && w.soup === t.soup && w.n > 0) { h.carry = { kind: 'bowl', soup: w.soup }; w.n--; if (w.n <= 0) w.soup = null; }
+          if (!h.carry && w.soup === t.soup && w.n > 0) { h.carry = { kind: 'bowl', soup: w.soup }; w.n--; if (w.n <= 0) w.soup = null; sfx('ladle', HV); }
         } else if (t.type === 'serve') {
           const cu = customers.find(x => x.id === t.cid && x.st === 'wait');
           if (cu && h.carry && h.carry.soup === cu.soup) { h.carry = null; serveCustomer(cu, true); }
@@ -546,6 +557,7 @@
       if (P.task && P.task.working && atTarget()) {
         if (P.task.type === 'cut') {
           board.prog += dt / cutTime(board.soup);
+          chopAcc += dt; if (chopAcc >= 0.22) { chopAcc = 0; sfx('chop'); }
           if (board.prog >= 1) {
             P.carry = [{ kind: 'chopped', soup: board.soup }]; board.prog = 0;
             pop('Geschnitten!', BOARD.x + BOARD.w / 2, BOARD.y - 6, '#fff');
@@ -554,6 +566,7 @@
         } else if (P.task.type === 'pot') {
           const pt = pots[P.task.i];
           pt.clean += dt;
+          scrubAcc += dt; if (scrubAcc >= 0.16) { scrubAcc = 0; sfx('scrub'); }
           if (pt.clean >= 1.6) { pt.st = 'empty'; pt.soup = null; pt.clean = 0; P.task = null; toast('Wieder sauber'); }
         }
       }
@@ -561,15 +574,26 @@
       // Töpfe
       for (let i = 0; i < potCount(); i++) {
         const pt = pots[i];
-        if (pt.st === 'cooking') { pt.t += dt; if (pt.t >= cookTime(pt.soup, i)) { pt.st = 'ready'; pt.portions = potSize(i); pt.readyT = 0; pop('Fertig!', POTS[i].cx, POTS[i].cy - 44, '#9ff3e6'); } }
-        else if (pt.st === 'ready') { pt.readyT += dt; if (pt.readyT > BURN_T) { pt.st = 'burnt'; pt.portions = 0; pop('Angebrannt!', POTS[i].cx, POTS[i].cy - 44, '#ff7a5c'); } }
+        if (pt.st === 'cooking') { pt.t += dt; if (pt.t >= cookTime(pt.soup, i)) { pt.st = 'ready'; pt.portions = potSize(i); pt.readyT = 0; pop('Fertig!', POTS[i].cx, POTS[i].cy - 44, '#9ff3e6'); sfx('ding'); } }
+        else if (pt.st === 'ready') { pt.readyT += dt; if (pt.readyT > BURN_T) { pt.st = 'burnt'; pt.portions = 0; pop('Angebrannt!', POTS[i].cx, POTS[i].cy - 44, '#ff7a5c'); sfx('burnt'); } }
       }
+      // Blubbern im Topf und Zischen kurz vor dem Anbrennen
+      let hiss = 0;
+      for (let i = 0; i < potCount(); i++) {
+        const pt = pots[i];
+        if (pt.st === 'cooking') { if (Math.random() < dt * 6) sfx('bubble', 0.7); }
+        else if (pt.st === 'ready') {
+          if (Math.random() < dt * 2.5) sfx('bubble', 0.45);
+          if (pt.readyT > BURN_WARN) hiss = Math.max(hiss, 0.3 + 0.7 * (pt.readyT - BURN_WARN) / (BURN_T - BURN_WARN));
+        }
+      }
+      SND.setLoop('hiss', hiss);
 
       // Kundschaft
       // Vorbereitung am Morgen: Uhr steht, noch keine Gäste (Figur, Töpfe und Helfer arbeiten normal)
       if (prepT > 0) {
         prepT -= dt;
-        if (prepT <= 0) { prepT = 0; pop('Geöffnet!', WW / 2, COUNTER_Y - 30, '#9ff3e6'); }
+        if (prepT <= 0) { prepT = 0; pop('Geöffnet!', WW / 2, COUNTER_Y - 30, '#9ff3e6'); sfx('open'); }
       } else {
         dayT -= dt;
         spawnT -= dt;
@@ -589,7 +613,7 @@
         else if (c.st === 'wait') {
           c.pat -= dt;
           if (c.pat <= 0) {
-            c.st = 'angry'; c.leaveT = 0; today.missed++; pop('😠', c.x, CUST_Y - 56, '#fff');
+            c.st = 'angry'; c.leaveT = 0; today.missed++; pop('😠', c.x, CUST_Y - 56, '#fff'); sfx('sigh');
             // schlechte Stimmung steckt an: alle, die schon an der Theke warten, verlieren etwas Geduld
             for (const o of customers) if (o !== c && o.st === 'wait') { o.pat -= PATIENCE_HIT; o.hitT = 0.9; }
           }
@@ -613,10 +637,11 @@
       const lost = Math.round(cash * 0.5 * 10) / 10;
       today.lost = lost; cash -= lost;
       collectCash(true);
-      phase = 'summary';
+      phase = 'summary'; SND.silence();
       const earned = Math.round(today.earned * 10) / 10;
       const record = earned > S.best;
       if (record) S.best = earned;
+      sfx(record && earned > 0 ? 'record' : 'close');
       S.day++; S.run = null; save();
       if (earned > 0 && typeof opts.onGameOver === 'function') { try { opts.onGameOver(Math.round(earned)); } catch (e) { console.error(e); } }
       card.innerHTML = `<h2>🌙 Markttag ${S.day - 1} vorbei</h2>
@@ -671,7 +696,7 @@
           el.className = 'sk-it ' + (maxed ? 'max' : can ? 'can' : 'no');
           el.innerHTML = `<div class="sk-ic">${u.icon}</div><div class="sk-tx"><b>${u.name}${u.max > 1 ? ' (' + l + '/' + u.max + ')' : ''}</b><small>${u.desc(maxed ? l : l + (u.helper || u.max === 1 ? 0 : 1))}</small></div>
             <div class="sk-pr">${maxed ? '✓' : fmtEur(cost)}</div>`;
-          if (can) el.onclick = () => { S.money -= cost; S.lv[u.id] = l + 1; save(); render(); };
+          if (can) el.onclick = () => { S.money -= cost; S.lv[u.id] = l + 1; save(); sfx('buy'); render(); };
           list.appendChild(el);
         });
         card.querySelector('[data-a=next]').onclick = startDay;
@@ -1080,11 +1105,11 @@
 
     return {
       destroy() {
-        alive = false; cancelAnimationFrame(raf); save(); ro.disconnect();
+        alive = false; cancelAnimationFrame(raf); save(); ro.disconnect(); SND.silence();
         document.removeEventListener('visibilitychange', onVis); window.removeEventListener('pagehide', save);
         root.remove(); style.remove();
       },
-      setPaused(v) { paused = !!v; last = performance.now(); }
+      setPaused(v) { paused = !!v; last = performance.now(); if (paused) SND.silence(); }
     };
   }
 

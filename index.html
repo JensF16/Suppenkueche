@@ -18,6 +18,7 @@
     -webkit-tap-highlight-color: transparent; }
   .corner:active { background: rgba(0,0,0,.4); }
   #rank { right: max(10px, env(safe-area-inset-right)); }
+  #sound { left: max(10px, env(safe-area-inset-left)); }
 
   .dlg { position: fixed; inset: 0; z-index: 20; display: none; align-items: center;
     justify-content: center; padding: 16px; background: rgba(10,16,28,.62); }
@@ -53,6 +54,7 @@
 </head>
 <body>
 <div id="stage"></div>
+<button class="corner" id="sound" aria-label="Geräusche an oder aus" title="Geräusche">🔊</button>
 <button class="corner" id="rank" aria-label="Rangliste" title="Rangliste">🏆</button>
 
 <div class="dlg" id="name-dlg">
@@ -80,6 +82,7 @@
 </div>
 <div id="toast"></div>
 
+<script src="sound.js"></script>
 <script src="suppenkueche.js"></script>
 <script>
 /* ==========================================================
@@ -205,6 +208,14 @@
   $('rank').addEventListener('click', openBoard);
   $('lb-close').addEventListener('click', closeBoard);
   lbDlg.addEventListener('click', e => { if (e.target === lbDlg) closeBoard(); });
+
+  // ---------- Geräusche: an/aus oben links, Ton erst nach der ersten Berührung (iPhone) ----------
+  const soundBtn = $('sound');
+  const showSound = () => { soundBtn.textContent = SKSound.enabled ? '🔊' : '🔇'; soundBtn.setAttribute('aria-pressed', String(SKSound.enabled)); };
+  soundBtn.addEventListener('click', () => { SKSound.toggle(); showSound(); });
+  document.addEventListener('pointerdown', () => SKSound.unlock(), true);
+  document.addEventListener('keydown', () => SKSound.unlock(), true);
+  showSound();
 
   // ---------- Spiel starten ----------
   const game = window.SuppenkuecheAalen.mount(stage, { onGameOver, playerName, dev: DEV });
