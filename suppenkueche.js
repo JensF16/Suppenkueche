@@ -17,10 +17,22 @@
 
   // ---------- Suppen ----------
   const SOUPS = {
-    kuerbis: { name: 'Pastinake-Bratapfel',     icon: '🍎', price: 4,   cut: 3.2, cook: 10.5, color: '#c98a4b', lock: 0 },   // Kennung bleibt wegen Spielstand
-    linsen:  { name: 'Blumenkohl trifft Orient', icon: '🥦', price: 5.5, cut: 3.8, cook: 14,   color: '#e3b52c', lock: 1 },
+    kuerbis: { name: 'Pastinake-Bratapfel',     icon: 'pastinake', price: 4,   cut: 3.2, cook: 10.5, color: '#c98a4b', lock: 0 },   // Kennung bleibt wegen Spielstand
+    linsen:  { name: 'Blumenkohl trifft Orient', icon: 'blumenkohl', price: 5.5, cut: 3.8, cook: 14,   color: '#e3b52c', lock: 1 },
     gulasch: { name: 'Tomatensuppe',            icon: '🍅', price: 7.5, cut: 4.5, cook: 17.5, color: '#d2381f', lock: 2 }
   };
+
+  // Eigene Symbole (SVG) für Suppen ohne passendes Emoji
+  const SVG_ICONS = {
+    pastinake: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M23 18c-10-2-19 6-19 18 0 11 8 22 18 22 3 0 4-1 6-1s3 1 6 1c9 0 14-10 14-19 0-13-9-23-19-21-2 1-4 1-6 0z" fill="#c43a26"/><path d="M10 32c1-6 5-9 9-10" stroke="#ff8f70" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M12 47c3 5 8 8 13 8" stroke="#8e2416" stroke-width="2" fill="none" stroke-linecap="round" opacity=".55"/><path d="M15 21c5 4 16 4 21 0 1 3 0 5-2 6v6c0 2-2 2-2 0v-4c-2 1-4 1-6 1v7c0 2-3 2-3 0v-7c-2 0-4-1-6-2v3c0 2-2 2-2 0v-5c-1-1-1-3 0-5z" fill="#e6a144"/><path d="M18 22c4 2 10 2 15 0" stroke="#f7cf7d" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M26 21c0-6 2-10 5-13" stroke="#6b4420" stroke-width="3" stroke-linecap="round" fill="none"/><path d="M31 9c4-3 9-3 12 0-4 2-8 2-12 0z" fill="#5d9a36"/><path d="M46 20c-2-6-1-12 2-17 2 5 2 11 0 17z" fill="#5d9a36"/><path d="M48 21c1-6 4-11 9-14 0 6-3 11-7 15z" fill="#76b443"/><path d="M44 21c-3-5-8-8-13-8 2 5 7 8 12 10z" fill="#76b443"/><path d="M38 24c0-5 14-5 14 0 0 13 5 26 4 37-5-9-17-23-18-37z" fill="#efe0b6"/><path d="M41 25c1 11 8 22 13 31" stroke="#fff6dc" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M40 32l5-1M43 40l6-1M47 48l5-1" stroke="#c8b07f" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="45" cy="24" rx="7" ry="2.2" fill="#e2cd98"/></svg>',
+    blumenkohl: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M32 62C17 60 5 47 5 30c9 4 19 14 27 32z" fill="#4f8f34"/><path d="M32 62c15-2 27-15 27-32-9 4-19 14-27 32z" fill="#4f8f34"/><path d="M32 62C22 59 12 51 10 40c8 2 16 10 22 22z" fill="#6aac44"/><path d="M32 62c10-3 20-11 22-22-8 2-16 10-22 22z" fill="#6aac44"/><path d="M31 60c-5-6-11-11-17-14M33 60c5-6 11-11 17-14" stroke="#3d7327" stroke-width="1.4" fill="none" stroke-linecap="round"/><g fill="#efe7cf"><circle cx="19" cy="33" r="9"/><circle cx="45" cy="33" r="9"/><circle cx="32" cy="37" r="10"/><circle cx="25" cy="22" r="9"/><circle cx="39" cy="22" r="9"/><circle cx="32" cy="14" r="8"/></g><g fill="#fffaea"><circle cx="21" cy="30" r="4"/><circle cx="27" cy="19" r="4"/><circle cx="34" cy="11" r="3.5"/><circle cx="34" cy="34" r="4.5"/><circle cx="41" cy="19" r="4"/><circle cx="46" cy="30" r="3.5"/></g><g fill="none" stroke="#d6c9a2" stroke-width="1.3" stroke-linecap="round"><path d="M15 38c2 2 5 2 7 1M28 44c3 2 6 2 8 0M42 39c2 1 5 1 7-1M21 27c2 1 4 1 6 0M37 27c2 1 4 1 6 0M29 18c2 1 4 1 6 0"/></g><g fill="#e3a21c"><circle cx="25" cy="34" r="1.3"/><circle cx="37" cy="39" r="1.3"/><circle cx="31" cy="25" r="1.2"/><circle cx="43" cy="26" r="1.2"/><circle cx="19" cy="25" r="1.1"/><circle cx="36" cy="16" r="1.1"/><circle cx="48" cy="36" r="1.1"/></g></svg>'
+  };
+  const SVG_IMG = {}, SVG_URL = {};
+  Object.keys(SVG_ICONS).forEach(k => {
+    SVG_URL[k] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(SVG_ICONS[k]);
+    if (typeof Image !== 'undefined') { const img = new Image(); img.src = SVG_URL[k]; SVG_IMG[k] = img; }
+  });
+  const icHtml = ic => SVG_URL[ic] ? '<img src="' + SVG_URL[ic] + '" alt="" style="width:30px;height:30px">' : ic;
   const SOUP_IDS = Object.keys(SOUPS);
 
   // ---------- Kochtöpfe ----------
@@ -44,7 +56,7 @@
     { id: 'tray',   icon: '🍽️', name: 'Tablett',             max: 2, cost: [300, 600],        desc: l => (1 + l) + ' Schale(n) auf einmal tragen' },
     { id: 'stove2', icon: '🔥', name: 'Zweite Herdplatte',   max: 1, cost: [500],             desc: l => l ? 'Zwei Töpfe gleichzeitig' : 'Nur ein Topf' },
     ...POT_UPGRADES,
-    { id: 'linsen', icon: '🥦', name: 'Rezept: Blumenkohl trifft Orient', max: 1, cost: [180],             desc: l => l ? 'Auf der Karte (5,50 €)' : 'Neue Suppe für 5,50 €' },
+    { id: 'linsen', icon: 'blumenkohl', name: 'Rezept: Blumenkohl trifft Orient', max: 1, cost: [180],             desc: l => l ? 'Auf der Karte (5,50 €)' : 'Neue Suppe für 5,50 €' },
     { id: 'gulasch',icon: '🍅', name: 'Rezept: Tomatensuppe', max: 1, cost: [700],             desc: l => l ? 'Auf der Karte (7,50 €)' : 'Neue Suppe für 7,50 €' },
     { id: 'electro1', icon: '📻', name: 'Electro-Track: Glühwein-Beat', max: 1, cost: [250],      desc: l => l ? 'Im Küchenradio auswählbar' : 'Neuer Track fürs Küchenradio' },
     { id: 'electro2', icon: '📻', name: 'Electro-Track: Spritzenhaus-Rave', max: 1, cost: [350],  desc: l => l ? 'Im Küchenradio auswählbar' : 'Neuer Track fürs Küchenradio' },
@@ -290,7 +302,7 @@
         const c = customers.find(c => c.id === task.cid && c.st === 'wait');
         if (!c) { P.task = null; return; }
         const bi = P.carry.findIndex(b => b.kind === 'bowl' && b.soup === c.soup);
-        if (bi < 0) { warn(P.carry.some(b => b.kind === 'bowl') ? 'Falsche Suppe – bestellt: ' + SOUPS[c.soup].icon : 'Keine Suppe dabei'); P.task = null; return; }
+        if (bi < 0) { warn(P.carry.some(b => b.kind === 'bowl') ? 'Falsche Suppe – bestellt: ' + (SVG_IMG[SOUPS[c.soup].icon] ? SOUPS[c.soup].name : SOUPS[c.soup].icon) : 'Keine Suppe dabei'); P.task = null; return; }
         P.carry.splice(bi, 1);
         serveCustomer(c, false);
         P.task = null;
@@ -742,7 +754,7 @@
           const l = lv(u.id), maxed = l >= u.max, cost = maxed ? 0 : u.cost[l], can = !maxed && S.money >= cost;
           const el = document.createElement('div');
           el.className = 'sk-it ' + (maxed ? 'max' : can ? 'can' : 'no');
-          el.innerHTML = `<div class="sk-ic">${u.icon}</div><div class="sk-tx"><b>${u.name}${u.max > 1 ? ' (' + l + '/' + u.max + ')' : ''}</b><small>${u.desc(maxed ? l : l + (u.helper || u.max === 1 ? 0 : 1))}</small></div>
+          el.innerHTML = `<div class="sk-ic">${icHtml(u.icon)}</div><div class="sk-tx"><b>${u.name}${u.max > 1 ? ' (' + l + '/' + u.max + ')' : ''}</b><small>${u.desc(maxed ? l : l + (u.helper || u.max === 1 ? 0 : 1))}</small></div>
             <div class="sk-pr">${maxed ? '✓' : fmtEur(cost)}</div>`;
           if (can) el.onclick = () => { S.money -= cost; S.lv[u.id] = l + 1; save(); sfx('buy'); render(); };
           list.appendChild(el);
@@ -765,7 +777,7 @@
         UPGRADES.forEach(u => {
           const l = lv(u.id), el = document.createElement('div');
           el.className = 'sk-it';
-          el.innerHTML = `<div class="sk-ic">${u.icon}</div><div class="sk-tx"><b>${u.name}</b><small>${l ? u.desc(l) : 'nicht gekauft'}</small></div>${stepper(l, 0, u.max, u.id)}`;
+          el.innerHTML = `<div class="sk-ic">${icHtml(u.icon)}</div><div class="sk-tx"><b>${u.name}</b><small>${l ? u.desc(l) : 'nicht gekauft'}</small></div>${stepper(l, 0, u.max, u.id)}`;
           list.appendChild(el);
         });
         list.querySelectorAll('.sk-step button').forEach(b => b.onclick = () => {
@@ -811,6 +823,8 @@
     const circ = (x, y, r, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); };
     const ell = (x, y, rx, ry, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); };
     function emo(ch, x, y, size) {
+      const img = SVG_IMG[ch];
+      if (img) { const s = size * 1.3; if (img.complete && img.naturalWidth) ctx.drawImage(img, x - s / 2, y - s / 2, s, s); return; }
       ctx.font = size + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#000'; ctx.fillText(ch, x, y);
     }
