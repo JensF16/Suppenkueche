@@ -47,6 +47,14 @@
   #lb-list .pts { font-weight: 800; color: #ffd84a; white-space: nowrap; }
   #lb-list .empty { opacity: .7; justify-content: center; }
 
+  #bk-link { width: 100%; box-sizing: border-box; height: 74px; padding: 10px; border-radius: 10px; resize: none;
+    border: 2px solid #3a5a7c; background: #1c2a3a; color: #cfe0f0; font: 12px/1.35 ui-monospace, Menlo, monospace; word-break: break-all; }
+  .dlg .stand { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 0 0 12px; padding: 10px 12px;
+    border-radius: 10px; background: rgba(0,0,0,.18); text-align: left; font-size: 14px; }
+  .dlg .stand b { text-align: right; }
+  .dlg .stand .hd { grid-column: 1 / -1; font-size: 12px; opacity: .7; text-transform: uppercase; letter-spacing: .04em; }
+  .dlg .stand .hd:not(:first-child) { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(227,238,248,.15); }
+
   #toast { position: fixed; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 15;
     padding: 9px 16px; border-radius: 999px; background: rgba(15,22,34,.85); color: #ffd84a;
     font: 600 14px system-ui, sans-serif; opacity: 0; transition: opacity .3s; pointer-events: none; white-space: nowrap; }
@@ -78,6 +86,32 @@
     <ol id="lb-list"></ol>
     <p id="lb-note" style="margin:10px 0 0;font-size:12px;opacity:.7"></p>
     <div class="row"><button class="btn-main" id="lb-close" type="button">Weiter</button></div>
+  </div>
+</div>
+<div class="dlg" id="bk-dlg">
+  <div class="box">
+    <h2>💾 Spielstand sichern</h2>
+    <p>Mit diesem Link holst du deinen Spielstand auf ein anderes Handy oder in einen anderen Browser. Schick ihn dir selbst, z. B. per Nachricht oder E-Mail.</p>
+    <div class="stand" id="bk-stand"></div>
+    <textarea id="bk-link" readonly></textarea>
+    <p style="margin:8px 0 0;font-size:12px;opacity:.75">Der Link enthält den Stand von jetzt. Wer ihn öffnet, bekommt eine Kopie davon.</p>
+    <div class="row">
+      <button class="btn-sec" id="bk-copy" type="button">Kopieren</button>
+      <button class="btn-main" id="bk-share" type="button">Teilen</button>
+    </div>
+    <div class="row" style="margin-top:10px"><button class="btn-sec" id="bk-close" type="button">Schließen</button></div>
+  </div>
+</div>
+
+<div class="dlg" id="im-dlg">
+  <div class="box">
+    <h2>Spielstand übernehmen?</h2>
+    <p id="im-text"></p>
+    <div class="stand" id="im-stand"></div>
+    <div class="row">
+      <button class="btn-sec" id="im-no" type="button">Abbrechen</button>
+      <button class="btn-main" id="im-yes" type="button">Übernehmen</button>
+    </div>
   </div>
 </div>
 <div id="toast"></div>
@@ -218,12 +252,83 @@
   document.addEventListener('keydown', () => SKSound.unlock(), true);
   showSound();
 
+  // ---------- Spielstand übertragen (Link mit #stand=…) ----------
+  // Der ganze Spielstand steckt im Link selbst, nichts wird online gespeichert.
+  const SAVE_KEY = 'fun-engine.soup.v1';
+  const toCode = obj => {
+    const bytes = new TextEncoder().encode(JSON.stringify(obj));
+    let bin = ''; bytes.forEach(b => { bin += String.fromCharCode(b); });
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  };
+  const fromCode = code => {
+    const bin = atob(code.replace(/-/g, '+').replace(/_/g, '/'));
+    return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
+  };
+  const validSave = s => s && typeof s === 'object' && Number.isFinite(s.day) && s.day >= 1 &&
+    Number.isFinite(s.money) && s.lv && typeof s.lv === 'object';
+  const fmtMoney = n => (Math.round((Number(n) || 0) * 10) / 10).toLocaleString('de-DE') + ' €';
+  function standHtml(title, s) {
+    const lv = s.lv || {}, bought = Object.keys(lv).reduce((n, k) => n + (Number(lv[k]) || 0), 0);
+    return '<span class="hd">' + title + '</span><span>Markttag</span><b>' + s.day + (s.run ? ' (läuft)' : '') + '</b>' +
+      '<span>Kassenstand</span><b>' + fmtMoney(s.money) + '</b><span>Bester Tag</span><b>' + fmtMoney(s.best) + '</b>' +
+      '<span>Ausbauten</span><b>' + bought + '</b>';
+  }
+
+  // Sichern: Link aus dem gespeicherten Stand bauen
+  const bkDlg = $('bk-dlg');
+  let bkUrl = '';
+  function openBackup() {
+    let s = null;
+    try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
+    if (!validSave(s)) { showToast('Noch kein Spielstand zum Sichern'); return; }
+    bkUrl = location.origin + location.pathname + '#stand=' + toCode({ v: 1, n: playerName || undefined, s });
+    $('bk-stand').innerHTML = standHtml('Wird gesichert', s);
+    $('bk-link').value = bkUrl;
+    $('bk-share').style.display = navigator.share ? '' : 'none';
+    bkDlg.style.display = 'flex';
+  }
+  $('bk-copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(bkUrl); showToast('Link kopiert'); }
+    catch (e) { const t = $('bk-link'); t.focus(); t.select(); showToast('Link markiert – jetzt kopieren'); }
+  });
+  $('bk-share').addEventListener('click', async () => {
+    try { await navigator.share({ title: 'Suppenküche Aalen – mein Spielstand', url: bkUrl }); } catch (e) { /* abgebrochen */ }
+  });
+  $('bk-close').addEventListener('click', () => { bkDlg.style.display = 'none'; });
+
+  // Übernehmen: Link mit #stand=… geöffnet
+  function pendingImport() {
+    const m = location.hash.match(/^#stand=([A-Za-z0-9_-]+)$/);
+    if (!m) return null;
+    history.replaceState(null, '', location.pathname + location.search);   // Link nicht im Verlauf stehen lassen
+    try { const d = fromCode(m[1]); return d && d.v === 1 && validSave(d.s) ? d : false; } catch (e) { return false; }
+  }
+  function askImport(d, done) {
+    let cur = null;
+    try { cur = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
+    const hasCur = validSave(cur);
+    $('im-text').textContent = hasCur ? 'Dein Spielstand auf diesem Gerät wird dabei ersetzt.' : 'Auf diesem Gerät gibt es noch keinen Spielstand.';
+    $('im-stand').innerHTML = standHtml('Aus dem Link', d.s) + (hasCur ? standHtml('Bisher auf diesem Gerät', cur) : '');
+    const dlg = $('im-dlg'); dlg.style.display = 'flex';
+    $('im-yes').onclick = () => {
+      const s = Object.assign({}, d.s, { last: Date.now() });   // keine Offline-Einnahmen für die Zeit seit dem Sichern
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) {}
+      if (d.n && !playerName) { playerName = String(d.n).slice(0, 16); store.set('fun-engine.name', playerName); }
+      dlg.style.display = 'none'; done(); showToast('Spielstand übernommen: Markttag ' + s.day);
+    };
+    $('im-no').onclick = () => { dlg.style.display = 'none'; done(); };
+  }
+
   // ---------- Spiel starten ----------
-  const game = window.SuppenkuecheAalen.mount(stage, { onGameOver, playerName, dev: DEV });
+  let game = null;
+  function start() {
+    game = window.SuppenkuecheAalen.mount(stage, { onGameOver, playerName, dev: DEV, onBackup: openBackup });
+    if (DEV) closeNameDlg(); else askName();
+  }
 
   // ---------- Namensabfrage beim Öffnen ----------
   function askName() {
-    if (game.setPaused) game.setPaused(true);
+    if (game && game.setPaused) game.setPaused(true);
     nameInput.value = playerName;
     nameMsg.textContent = '';
     nameDlg.style.display = 'flex';
@@ -231,7 +336,7 @@
   }
   function closeNameDlg() {
     nameDlg.style.display = 'none'; nameInput.blur();
-    if (game.setPaused) game.setPaused(false);
+    if (game && game.setPaused) game.setPaused(false);
   }
   function confirmName() {
     const name = nameInput.value.trim().replace(/\s+/g, ' ').slice(0, 16);
@@ -246,7 +351,11 @@
     if (e.key === 'Enter') { e.preventDefault(); confirmName(); }
     if (e.key === 'Escape') { e.preventDefault(); $('name-skip').click(); }
   });
-  if (DEV) closeNameDlg(); else askName();
+  const imp = pendingImport();
+  if (imp === false) { start(); showToast('Der Spielstand-Link ist ungültig'); }
+  else if (imp && DEV) { start(); showToast('DEV-Modus: Spielstand-Link wird nicht übernommen'); }
+  else if (imp) askImport(imp, start);
+  else start();
 })();
 </script>
 </body>
