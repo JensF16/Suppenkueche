@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#1c2a3a">
+<title>Suppenküche Aalen</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1c2a3a; overflow: hidden;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #fff; }
+  #stage { position: fixed; inset: 0; }
+
+  /* Bedienknöpfe als Schicht direkt über dem Spiel */
+  .corner { position: fixed; z-index: 10; top: max(10px, env(safe-area-inset-top));
+    width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%;
+    background: rgba(0,0,0,.22); color: #fff; font: 700 17px/36px system-ui, sans-serif;
+    text-align: center; cursor: pointer; text-shadow: 0 1px 2px rgba(0,0,0,.5);
+    -webkit-tap-highlight-color: transparent; }
+  .corner:active { background: rgba(0,0,0,.4); }
+  #rank { right: max(10px, env(safe-area-inset-right)); }
+
+  .dlg { position: fixed; inset: 0; z-index: 20; display: none; align-items: center;
+    justify-content: center; padding: 16px; background: rgba(10,16,28,.62); }
+  .dlg .box { width: min(360px, 92vw); max-height: calc(100dvh - 32px); overflow-y: auto; box-sizing: border-box;
+    padding: 20px; border-radius: 18px; background: #24405c; box-shadow: 0 10px 30px rgba(0,0,0,.45); text-align: center; }
+  .dlg h2 { margin: 0 0 4px; font-size: 22px; color: #ffd84a; }
+  .dlg p { margin: 0 0 14px; color: #e3eef8; font-size: 14px; }
+  #name-input { width: 100%; box-sizing: border-box; padding: 12px; border-radius: 10px;
+    border: 2px solid #3a5a7c; background: #1c2a3a; color: #fff; font: 600 17px system-ui, sans-serif; }
+  #name-input:focus { outline: none; border-color: #ffd84a; }
+  .dlg .row { display: flex; gap: 10px; margin-top: 14px; }
+  .dlg button { flex: 1; padding: 12px; border: 0; border-radius: 10px; cursor: pointer;
+    font: 600 15px system-ui, sans-serif; }
+  .btn-main { background: #ffd84a; color: #3a2a00; }
+  .btn-sec { background: rgba(255,255,255,.15); color: #fff; }
+  #name-msg { min-height: 18px; margin-top: 10px; font-size: 13px; color: #ffd84a; }
+
+  #lb-list { list-style: none; margin: 0; padding: 0; text-align: left; }
+  #lb-list li { display: flex; gap: 10px; align-items: baseline; padding: 8px 2px;
+    border-bottom: 1px solid rgba(227,238,248,.15); }
+  #lb-list li.me { background: rgba(255,216,74,.15); border-radius: 8px; }
+  #lb-list .pos { width: 2.2em; font-weight: 700; opacity: .6; }
+  #lb-list .who { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #lb-list .cnt { font-size: 12px; opacity: .6; margin-left: 6px; }
+  #lb-list .when { font-size: 12px; opacity: .6; white-space: nowrap; }
+  #lb-list .pts { font-weight: 800; color: #ffd84a; white-space: nowrap; }
+  #lb-list .empty { opacity: .7; justify-content: center; }
+
+  #toast { position: fixed; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 15;
+    padding: 9px 16px; border-radius: 999px; background: rgba(15,22,34,.85); color: #ffd84a;
+    font: 600 14px system-ui, sans-serif; opacity: 0; transition: opacity .3s; pointer-events: none; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<button class="corner" id="rank" aria-label="Rangliste" title="Rangliste">🏆</button>
+
+<div class="dlg" id="name-dlg">
+  <div class="box">
+    <h2>Wer spielt?</h2>
+    <p>Suppenküche Aalen</p>
+    <input id="name-input" type="text" maxlength="16" placeholder="Dein Name" autocomplete="nickname">
+    <p style="margin:10px 0 0;font-size:12px;opacity:.75">Dein Name erscheint in der öffentlichen Rangliste.</p>
+    <div class="row">
+      <button class="btn-sec" id="name-skip" type="button">Ohne Rangliste</button>
+      <button class="btn-main" id="name-save" type="button">Los geht's</button>
+    </div>
+    <div id="name-msg"></div>
+  </div>
+</div>
+
+<div class="dlg" id="lb-dlg">
+  <div class="box">
+    <h2>🏆 Suppenküche Aalen</h2>
+    <p>Pro Spieler zählt der beste Tagesumsatz.</p>
+    <ol id="lb-list"></ol>
+    <p id="lb-note" style="margin:10px 0 0;font-size:12px;opacity:.7"></p>
+    <div class="row"><button class="btn-main" id="lb-close" type="button">Weiter</button></div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script src="suppenkueche.js"></script>
+<script>
+/* ==========================================================
+   Seite rund um das Spiel: Name, Rangliste, Toast, DEV-Modus.
+   Übernommen aus der Spielesammlung fun-engine_test (Hub), reduziert auf das eine Spiel 'suppe'.
+   Speicherschlüssel bleiben gleich, damit Name, Warteschlange und Spielstand weiterlaufen.
+   ========================================================== */
+(function () {
+  'use strict';
+
+  // Online-Rangliste (Google Sheets / Apps Script, Blatt „Suppenküche“). Leer = nur auf dem Gerät.
+  const SCORE_API = 'https://script.google.com/macros/s/AKfycbz4fTPw57Z2ld_hiMpkEOb-p8AMMCSO2sEjzenhX9UOXzMIHsWgzgBNC-UY408ny9Pj/exec';
+  const GAME_ID = 'suppe';
+
+  // DEV-Modus zum Testen: index.html?dev. Speichert nichts und trägt nichts in Ranglisten ein.
+  const DEV = new URLSearchParams(location.search).has('dev');
+
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  };
+  const $ = id => document.getElementById(id);
+  const stage = $('stage'), nameDlg = $('name-dlg'), nameInput = $('name-input'), nameMsg = $('name-msg');
+  const lbDlg = $('lb-dlg'), toast = $('toast');
+
+  let playerName = store.get('fun-engine.name', '') || '';
+  let toastTimer = 0;
+
+  function showToast(text) {
+    toast.textContent = text; toast.style.opacity = '1';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toast.style.opacity = '0'; }, 2600);
+  }
+  const fmtEur = n => n.toLocaleString('de-DE') + ' €';
+
+  // ---------- Ergebnisse senden (mit Warteschlange, falls offline) ----------
+  const fetchT = (url, opt, ms) => {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), ms || 8000);
+    return fetch(url, Object.assign({}, opt, { signal: c.signal })).finally(() => clearTimeout(t));
+  };
+  let flushing = false;
+  async function flushOutbox() {
+    if (!SCORE_API || flushing) return;
+    flushing = true;
+    try {
+      let q = store.get('fun-engine.outbox', []);
+      while (q.length) {
+        const r = await fetchT(SCORE_API, { method: 'POST', keepalive: true,
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(q[0]) });
+        if (!r.ok) break;
+        q.shift(); store.set('fun-engine.outbox', q);
+      }
+    } catch (e) { /* offline – später nochmal */ }
+    flushing = false;
+  }
+  function submitScore(name, score) {
+    const entry = { game: GAME_ID, name, score, at: Date.now() };
+    const local = store.get('fun-engine.games.' + GAME_ID, []);
+    local.unshift(entry); store.set('fun-engine.games.' + GAME_ID, local.slice(0, 200));
+    const q = store.get('fun-engine.outbox', []); q.push(entry); store.set('fun-engine.outbox', q.slice(-30));
+    flushOutbox();
+  }
+  flushOutbox();
+
+  function onGameOver(score) {
+    if (DEV) { showToast('DEV-Modus: nicht in die Rangliste eingetragen'); return; }
+    if (!score || score <= 0 || !playerName) return;
+    submitScore(playerName, score);
+    showToast(fmtEur(score) + ' für ' + playerName + ' eingetragen');
+  }
+
+  // ---------- Rangliste ansehen ----------
+  function bestPerPlayer(list) {
+    const m = {};
+    list.forEach(g => {
+      const k = String(g.name).trim().toLowerCase(), c = m[k];
+      if (!c) m[k] = { name: g.name, score: g.score, at: g.at, plays: 1 };
+      else { c.plays++; if (g.score > c.score || (g.score === c.score && g.at < c.at)) { c.score = g.score; c.at = g.at; } }
+    });
+    return Object.values(m).sort((a, b) => b.score - a.score || a.at - b.at).slice(0, 20);
+  }
+  function renderBoard(rows, note) {
+    const list = $('lb-list'); list.textContent = '';
+    $('lb-note').textContent = note || '';
+    if (!rows.length) {
+      const li = document.createElement('li'); li.className = 'empty'; li.textContent = 'Noch keine Einträge. Leg los!';
+      list.appendChild(li); return;
+    }
+    const me = playerName.trim().toLowerCase();
+    rows.forEach((g, i) => {
+      const li = document.createElement('li');
+      if (me && String(g.name).trim().toLowerCase() === me) li.className = 'me';
+      const d = new Date(g.at);
+      [['pos', '#' + (i + 1)], ['who', g.name],
+       ['when', isNaN(d) ? '' : d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' })],
+       ['pts', fmtEur(Number(g.score) || 0)]].forEach(([c, t]) => {
+        const s = document.createElement('span'); s.className = c; s.textContent = t; li.appendChild(s);
+      });
+      if (g.plays > 1) { const c = document.createElement('span'); c.className = 'cnt'; c.textContent = g.plays + ' Tage'; li.querySelector('.who').appendChild(c); }
+      list.appendChild(li);
+    });
+  }
+  async function openBoard() {
+    if (game && game.setPaused) game.setPaused(true);
+    const local = bestPerPlayer(store.get('fun-engine.games.' + GAME_ID, []));
+    renderBoard(local, SCORE_API ? 'Lade Rangliste aller Spieler …' : 'Die Einträge auf diesem Gerät.');
+    lbDlg.style.display = 'flex';
+    if (!SCORE_API) return;
+    try {
+      await flushOutbox();
+      const r = await fetchT(SCORE_API + '?game=' + GAME_ID + '&t=' + Date.now(), { method: 'GET' });
+      const d = await r.json();
+      if (!d || !d.ok || !Array.isArray(d.best)) throw new Error('keine Daten');
+      if (lbDlg.style.display === 'flex') renderBoard(d.best, d.players + ' Spieler · ' + d.total + ' Markttage online gespeichert');
+    } catch (e) {
+      if (lbDlg.style.display === 'flex') renderBoard(local, 'Offline – gezeigt werden die Einträge auf diesem Gerät.');
+    }
+  }
+  function closeBoard() {
+    lbDlg.style.display = 'none';
+    if (game && game.setPaused) game.setPaused(false);
+  }
+  $('rank').addEventListener('click', openBoard);
+  $('lb-close').addEventListener('click', closeBoard);
+  lbDlg.addEventListener('click', e => { if (e.target === lbDlg) closeBoard(); });
+
+  // ---------- Spiel starten ----------
+  const game = window.SuppenkuecheAalen.mount(stage, { onGameOver, playerName, dev: DEV });
+
+  // ---------- Namensabfrage beim Öffnen ----------
+  function askName() {
+    if (game.setPaused) game.setPaused(true);
+    nameInput.value = playerName;
+    nameMsg.textContent = '';
+    nameDlg.style.display = 'flex';
+    setTimeout(() => { nameInput.focus(); nameInput.select(); }, 50);
+  }
+  function closeNameDlg() {
+    nameDlg.style.display = 'none'; nameInput.blur();
+    if (game.setPaused) game.setPaused(false);
+  }
+  function confirmName() {
+    const name = nameInput.value.trim().replace(/\s+/g, ' ').slice(0, 16);
+    if (!name) { nameMsg.textContent = 'Bitte einen Namen eingeben.'; nameInput.focus(); return; }
+    playerName = name;
+    store.set('fun-engine.name', name);
+    closeNameDlg();
+  }
+  $('name-save').addEventListener('click', confirmName);
+  $('name-skip').addEventListener('click', () => { playerName = ''; closeNameDlg(); });   // spielen ohne Eintrag in die Rangliste
+  nameInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); confirmName(); }
+    if (e.key === 'Escape') { e.preventDefault(); $('name-skip').click(); }
+  });
+  if (DEV) closeNameDlg(); else askName();
+})();
+</script>
+</body>
+</html>
