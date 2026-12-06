@@ -46,6 +46,8 @@
     ...POT_UPGRADES,
     { id: 'linsen', icon: '🫘', name: 'Rezept: Linsensuppe', max: 1, cost: [180],             desc: l => l ? 'Auf der Karte (5,50 €)' : 'Neue Suppe für 5,50 €' },
     { id: 'gulasch',icon: '🥩', name: 'Rezept: Gulasch',     max: 1, cost: [700],             desc: l => l ? 'Auf der Karte (7,50 €)' : 'Neue Suppe für 7,50 €' },
+    { id: 'electro1', icon: '📻', name: 'Electro-Track: Glühwein-Beat', max: 1, cost: [250],      desc: l => l ? 'Im Küchenradio auswählbar' : 'Neuer Track fürs Küchenradio' },
+    { id: 'electro2', icon: '📻', name: 'Electro-Track: Spritzenhaus-Rave', max: 1, cost: [350],  desc: l => l ? 'Im Küchenradio auswählbar' : 'Neuer Track fürs Küchenradio' },
     { id: 'deko',   icon: '✨', name: 'Deko & Lichter',      max: 4, cost: [80, 260, 800, 2400], desc: l => 'Mehr Kundschaft, mehr Geduld (Stufe ' + l + ')' },
     { id: 'hCut',   icon: '🧑‍🍳', name: 'Helfer: Kochen', max: 1, cost: [1200], helper: true, desc: l => 'Schneidet, kocht und füllt in den Warmhaltetopf um' },
     { id: 'hServe', icon: '🥣', name: 'Helfer: Schöpfen & Servieren', max: 1, cost: [1800], helper: true, desc: l => 'Bedient Gäste aus dem Warmhaltetopf' },
@@ -153,6 +155,7 @@
       { cx: 214, cy: 127, spot: { x: 214, y: 204 } },
       { cx: 300, cy: 127, spot: { x: 300, y: 204 } }
     ];
+    const RADIO = { x: 14, y: 232, w: 38, h: 30, spot: { x: 74, y: 247 } };             // Küchenradio links an der Wand
     const BIN = { x: 16, y: 282, w: 34, h: 30, spot: { x: 72, y: 297 } };              // Mülleimer links über der Kasse (nur für dich)
     const KASSE = { x: 16, y: 318, w: 82, h: 48, spot: { x: 128, y: 392 } };   // flacher und höher, damit der linke Thekenplatz frei bleibt
     const ABLAGE = { x: 110, y: 124, w: 50, h: 44, spot: { x: 135, y: 196 } };           // Ablage rechts neben dem Schneidebrett
@@ -211,6 +214,48 @@
     const HV = 0.45;                                          // Helfer sind leiser als die eigene Figur
     let chopAcc = 0, scrubAcc = 0, hChopAcc = 0, hScrubAcc = 0;   // Takt für Schneiden und Putzen
     function warn(text, x, y) { toast(text, x, y); sfx('error'); }
+
+    // ---------- Küchenradio (music.js, fehlt die Datei, gibt es keine Musik) ----------
+    const MUS = window.SKMusic || null;
+    const RADIO_ST = [
+      { id: 'xmas', icon: '🎄', name: 'Weihnachtsmusik', desc: () => (MUS ? MUS.songCount : 17) + ' Lieder im Wechsel' },
+      { id: 'electro1', icon: '⚡', name: 'Electro: Glühwein-Beat', need: 'electro1', cost: 250 },
+      { id: 'electro2', icon: '⚡', name: 'Electro: Spritzenhaus-Rave', need: 'electro2', cost: 350 },
+      { id: 'off', icon: '🔇', name: 'Radio aus', desc: () => 'Nur Küchengeräusche' }
+    ];
+    const stationOK = id => { const st = RADIO_ST.find(r => r.id === id); return !!st && (!st.need || lv(st.need) > 0); };
+    let radioOpen = false;
+    if (MUS) {
+      if (!stationOK(MUS.station)) MUS.setStation('xmas');      // z. B. neuer Spielstand ohne gekaufte Tracks
+      MUS.onSong = title => { if (phase === 'day') pop('♪ ' + title, RADIO.x + 70, RADIO.y - 8, '#ffe9a8'); };
+    }
+    function openRadio() {
+      if (!MUS) { warn('Das Radio ist kaputt'); return; }
+      radioOpen = true; paused = true;
+      const render = () => {
+        card.innerHTML = `<h2>📻 Küchenradio</h2>
+          <p style="text-align:center;font-size:12px;margin-top:0">Musikrichtung wählen. Electro-Tracks gibt es im Ausbau-Shop.</p>
+          <div class="sk-shop"></div>${DEV && MUS.station === 'xmas' ? '<button class="sk-btn sec" data-a="skip">⏭ DEV: Nächstes Lied</button>' : ''}
+          <button class="sk-btn" data-a="close">▶ Weiter verkaufen</button>`;
+        const list = card.querySelector('.sk-shop');
+        RADIO_ST.forEach(st => {
+          const ok = stationOK(st.id), on = MUS.station === st.id;
+          const el = document.createElement('div');
+          el.className = 'sk-it ' + (on ? 'can' : ok ? '' : 'no');
+          el.innerHTML = `<div class="sk-ic">${st.icon}</div><div class="sk-tx"><b>${st.name}</b><small>${ok ? (st.desc ? st.desc() : 'Eigener Track, läuft in Schleife') : 'Im Ausbau-Shop freischalten'}</small></div>
+            <div class="sk-pr">${on ? '▶ läuft' : ok ? '' : '🔒 ' + fmtEur(st.cost)}</div>`;
+          if (ok) el.onclick = () => { MUS.setStation(st.id); sfx('ladle', 0.4); closeRadio(); };
+          list.appendChild(el);
+        });
+        card.querySelector('[data-a=close]').onclick = closeRadio;
+        const skip = card.querySelector('[data-a=skip]');
+        if (skip) skip.onclick = () => { MUS.next(); closeRadio(); };
+      };
+      render(); ov.hidden = false;
+    }
+    function closeRadio() {
+      radioOpen = false; paused = false; last = performance.now(); ov.hidden = true;
+    }
 
     // ---------- Aktionen der Figur ----------
     function goTo(task, spot) {
@@ -280,6 +325,8 @@
           if (w.n <= 0) w.soup = null;
         }
         P.task = null;
+      } else if (task.type === 'radio') {
+        P.task = null; openRadio();
       } else if (task.type === 'bin') {
         if (P.carry.length) { P.carry = []; pop('Entsorgt', BIN.x + BIN.w / 2, BIN.y - 8, '#fff'); sfx('bin'); }   // alles Getragene weg
         else warn('Hände sind leer');
@@ -358,6 +405,7 @@
       // Ablage
       if (inRect(x, y, ABLAGE, 6)) { goTo({ type: 'ablage' }, ABLAGE.spot); return; }
       // Mülleimer (vor der Kasse prüfen, die Tippbereiche grenzen aneinander)
+      if (inRect(x, y, RADIO, 4)) { goTo({ type: 'radio' }, RADIO.spot); return; }
       if (inRect(x, y, BIN, 4)) { goTo({ type: 'bin' }, BIN.spot); return; }
       // Kasse
       if (inRect(x, y, KASSE, 8)) { goTo({ type: 'cash' }, KASSE.spot); return; }
@@ -906,6 +954,19 @@
       ctx.fillStyle = '#8d939d'; rr(BIN.x, BIN.y, BIN.w, 8, 4); ctx.fill();
       ctx.fillStyle = '#5b6370'; rr(BIN.x + BIN.w / 2 - 5, BIN.y - 3, 10, 4, 2); ctx.fill();
       emo('🗑️', BIN.x + BIN.w / 2, BIN.y + 19, 13);
+      // Küchenradio: Gehäuse, Lautsprecher, Antenne; kleine Noten, solange Musik läuft
+      const R = RADIO, playing = MUS && MUS.station !== 'off' && phase === 'day';
+      ctx.fillStyle = 'rgba(0,0,0,.22)'; rr(R.x + 2, R.y + 4, R.w, R.h, 6); ctx.fill();
+      ctx.strokeStyle = '#3a3a3a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(R.x + R.w - 8, R.y + 2); ctx.lineTo(R.x + R.w + 2, R.y - 10); ctx.stroke();
+      ctx.fillStyle = '#b5482f'; rr(R.x, R.y, R.w, R.h, 6); ctx.fill();
+      ctx.fillStyle = '#f2e6cf'; rr(R.x + 4, R.y + 5, 15, R.h - 10, 3); ctx.fill();
+      ctx.fillStyle = '#7a6a55'; for (let gy = R.y + 8; gy < R.y + R.h - 6; gy += 3.5) ctx.fillRect(R.x + 6, gy, 11, 1.5);
+      circ(R.x + 28, R.y + 11, 4.5, '#2a2a2a'); circ(R.x + 28, R.y + 11, 1.5, '#ffd84a');
+      circ(R.x + 28, R.y + 22, 3, playing ? '#9ff3e6' : '#555');
+      if (playing) for (let k = 0; k < 2; k++) {
+        const ph = (time * 0.7 + k * 0.5) % 1;
+        ctx.globalAlpha = 1 - ph; txt(k ? '♫' : '♪', R.x + R.w / 2 + 14 + k * 8, R.y - 4 - ph * 16, 11, '#ffe9a8'); ctx.globalAlpha = 1;
+      }
       // Kasse
       ctx.fillStyle = '#2f3540'; rr(KASSE.x, KASSE.y, KASSE.w, KASSE.h, 8); ctx.fill();
       ctx.fillStyle = '#1b5e48'; rr(KASSE.x + 8, KASSE.y + 6, KASSE.w - 16, 18, 4); ctx.fill();
@@ -1089,6 +1150,7 @@
         for (let k = 0; k < timeScale; k++) update(dt);        // mehrere kleine Schritte statt eines großen
         saveT += dt; if (saveT > 5) { saveT = 0; save(); }
       }
+      if (MUS) MUS.setActive(phase === 'day' && (!paused || radioOpen));
       draw();
       raf = requestAnimationFrame(frame);
     }
@@ -1105,11 +1167,11 @@
 
     return {
       destroy() {
-        alive = false; cancelAnimationFrame(raf); save(); ro.disconnect(); SND.silence();
+        alive = false; cancelAnimationFrame(raf); save(); ro.disconnect(); SND.silence(); if (MUS) MUS.setActive(false);
         document.removeEventListener('visibilitychange', onVis); window.removeEventListener('pagehide', save);
         root.remove(); style.remove();
       },
-      setPaused(v) { paused = !!v; last = performance.now(); if (paused) SND.silence(); }
+      setPaused(v) { paused = !!v || radioOpen; last = performance.now(); if (paused) SND.silence(); }
     };
   }
 

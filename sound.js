@@ -39,7 +39,7 @@
     master = ac.createGain(); master.gain.value = on ? 1 : 0;
     master.connect(comp); comp.connect(ac.destination);
     sfx = ac.createGain(); sfx.gain.value = 0.6; sfx.connect(master);
-    music = ac.createGain(); music.gain.value = 0.35; music.connect(master);
+    music = ac.createGain(); music.gain.value = 0.5; music.connect(master);
     const len = ac.sampleRate * 2;
     noiseBuf = ac.createBuffer(1, len, ac.sampleRate);
     const d = noiseBuf.getChannelData(0);
