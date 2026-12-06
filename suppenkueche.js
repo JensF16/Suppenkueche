@@ -578,18 +578,16 @@
         else if (pt.st === 'ready') { pt.readyT += dt; if (pt.readyT > BURN_T) { pt.st = 'burnt'; pt.portions = 0; pop('Angebrannt!', POTS[i].cx, POTS[i].cy - 44, '#ff7a5c'); sfx('burnt'); } }
       }
       // Blubbern im Topf und Zischen kurz vor dem Anbrennen
-      let hiss = 0, cooking = 0;
+      let hiss = 0;
       for (let i = 0; i < potCount(); i++) {
         const pt = pots[i];
-        if (pt.st === 'cooking') { cooking++; if (Math.random() < dt * 6) sfx('bubble', 0.7); }
+        if (pt.st === 'cooking') { if (Math.random() < dt * 6) sfx('bubble', 0.7); }
         else if (pt.st === 'ready') {
-          cooking += 0.5;
           if (Math.random() < dt * 2.5) sfx('bubble', 0.45);
           if (pt.readyT > BURN_WARN) hiss = Math.max(hiss, 0.3 + 0.7 * (pt.readyT - BURN_WARN) / (BURN_T - BURN_WARN));
         }
       }
       SND.setLoop('hiss', hiss);
-      SND.setLoop('simmer', cooking ? Math.min(1, 0.55 + 0.25 * cooking) : 0);
 
       // Kundschaft
       // Vorbereitung am Morgen: Uhr steht, noch keine Gäste (Figur, Töpfe und Helfer arbeiten normal)

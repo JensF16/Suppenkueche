@@ -17,7 +17,7 @@
   let on = true;
   try { on = localStorage.getItem(KEY) !== '0'; } catch (e) {}
 
-  let ac = null, master = null, sfx = null, music = null, noiseBuf = null, brownBuf = null;
+  let ac = null, master = null, sfx = null, music = null, noiseBuf = null;
   const loops = {};
   const lastPlay = {};
   let voices = 0;
@@ -44,9 +44,6 @@
     noiseBuf = ac.createBuffer(1, len, ac.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    brownBuf = ac.createBuffer(1, len, ac.sampleRate);
-    const b = brownBuf.getChannelData(0); let last = 0;
-    for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; b[i] = last * 3.5; }
     return true;
   }
   function unlock() {
@@ -226,17 +223,6 @@
 
   // ---------- Dauergeräusche ----------
   const LOOPS = {
-    simmer: { vol: 0.16, make() {                                  // leises Köcheln unter den einzelnen Blasen
-      const src = ac.createBufferSource(); src.buffer = brownBuf; src.loop = true;
-      const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 520;
-      const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 90;
-      const wob = ac.createGain(); wob.gain.value = 0.75;
-      const lfo = ac.createOscillator(), depth = ac.createGain();   // leichtes Wogen, damit es nicht rauscht wie ein Ventilator
-      lfo.frequency.value = 0.9; depth.gain.value = 0.25; lfo.connect(depth); depth.connect(wob.gain); lfo.start();
-      const g = ac.createGain(); g.gain.value = 0;
-      src.connect(lp); lp.connect(hp); hp.connect(wob); wob.connect(g); g.connect(sfx); src.start();
-      return g;
-    } },
     hiss: { vol: 0.09, make() {                                    // Zischen vor dem Anbrennen
       const src = ac.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
       const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2400;
