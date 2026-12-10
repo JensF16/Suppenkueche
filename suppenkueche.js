@@ -225,6 +225,11 @@
     const sfx = (name, vol) => SND.play(name, vol);
     const HV = 0.45;                                          // Helfer sind leiser als die eigene Figur
     let chopAcc = 0, scrubAcc = 0, hChopAcc = 0, hScrubAcc = 0;   // Takt für Schneiden und Putzen
+    // Einstiegshilfe nur an Markttag 1: Schneidebrett blinkt bis zum ersten Schneiden (max. 20 s),
+    // danach Kochtopf 5 s, und wenn die erste Suppe fertig ist, Warmhaltetopf 5 s. Zählt in Spielzeit.
+    const TUT_BOARD = PREP_LEN + 10, TUT_STEP = 5;
+    let tut = null;                     // { board, pot, warm }: Restzeit je Hinweis in Sekunden; null = aus
+    const tutNext = (key) => { if (tut && tut[key] === undefined) tut[key] = TUT_STEP; };
     function warn(text, x, y) { toast(text, x, y); sfx('error'); }
 
     // ---------- Küchenradio (music.js, fehlt die Datei, gibt es keine Musik) ----------
@@ -622,6 +627,7 @@
             P.carry = [{ kind: 'chopped', soup: board.soup }]; board.prog = 0;
             pop('Geschnitten!', BOARD.x + BOARD.w / 2, BOARD.y - 6, '#fff');
             P.task = null;
+            if (tut) { tut.board = 0; tutNext('pot'); }
           }
         } else if (P.task.type === 'pot') {
           const pt = pots[P.task.i];
@@ -634,7 +640,7 @@
       // Töpfe
       for (let i = 0; i < potCount(); i++) {
         const pt = pots[i];
-        if (pt.st === 'cooking') { pt.t += dt; if (pt.t >= cookTime(pt.soup, i)) { pt.st = 'ready'; pt.portions = potSize(i); pt.readyT = 0; pop('Fertig!', POTS[i].cx, POTS[i].cy - 44, '#9ff3e6'); sfx('ding'); } }
+        if (pt.st === 'cooking') { pt.t += dt; if (pt.t >= cookTime(pt.soup, i)) { pt.st = 'ready'; pt.portions = potSize(i); pt.readyT = 0; pop('Fertig!', POTS[i].cx, POTS[i].cy - 44, '#9ff3e6'); sfx('ding'); if (tut) tutNext('warm'); } }
         else if (pt.st === 'ready') { pt.readyT += dt; if (pt.readyT > BURN_T) { pt.st = 'burnt'; pt.portions = 0; pop('Angebrannt!', POTS[i].cx, POTS[i].cy - 44, '#ff7a5c'); sfx('burnt'); } }
       }
       // Blubbern im Topf und Zischen kurz vor dem Anbrennen
@@ -648,6 +654,9 @@
         }
       }
       SND.setLoop('hiss', hiss);
+
+      // Einstiegshilfe herunterzählen
+      if (tut) for (const k in tut) tut[k] = Math.max(0, tut[k] - dt);
 
       // Kundschaft
       // Vorbereitung am Morgen: Uhr steht, noch keine Gäste (Figur, Töpfe und Helfer arbeiten normal)
@@ -717,8 +726,8 @@
       ov.hidden = false;
     }
 
-    function startDay() { resetDay(); S.run = null; phase = 'day'; ov.hidden = true; }
-    function resumeDay() { phase = 'day'; ov.hidden = true; }
+    function startDay() { resetDay(); S.run = null; phase = 'day'; ov.hidden = true; tut = S.day === 1 ? { board: TUT_BOARD } : null; }
+    function resumeDay() { phase = 'day'; ov.hidden = true; tut = null; }
 
     // ---------- Laufenden Markttag speichern / wiederherstellen ----------
     function snapshotRun() {
@@ -1116,6 +1125,18 @@
       txt('Heute: ' + fmtEur(Math.round(today.earned * 10) / 10) + ' · ' + today.served + ' Gäste', WW / 2, WH - 24, 12, '#fff');
     }
 
+    // Einstiegshilfe: dezent orange pulsierende Kontur um die nächste Station
+    function drawTutorial() {
+      if (!tut || phase !== 'day') return;
+      const a = 0.35 + 0.45 * (0.5 + 0.5 * Math.sin(time * 5));
+      ctx.save(); ctx.strokeStyle = 'rgba(255,154,60,' + a + ')'; ctx.lineWidth = 2.5;
+      ctx.shadowColor = 'rgba(255,154,60,' + a * 0.8 + ')'; ctx.shadowBlur = 8;
+      if (tut.board > 0) { rr(BOARD.x - 4, BOARD.y - 4, BOARD.w + 8, BOARD.h + 8, 9); ctx.stroke(); }
+      if (tut.pot > 0) for (let i = 0; i < potCount(); i++) { ctx.beginPath(); ctx.arc(POTS[i].cx, POTS[i].cy, 40, 0, Math.PI * 2); ctx.stroke(); }
+      if (tut.warm > 0) for (let i = 0; i < warmCount(); i++) { rr(WARM[i].x - 27, WARM[i].y - 27, 54, 54, 10); ctx.stroke(); }
+      ctx.restore();
+    }
+
     function drawFx() {
       for (const p of pops) { ctx.globalAlpha = Math.max(0, 1 - p.t / 1.1); txt(p.text, p.x, p.y - p.t * 30, 14, p.color); }
       ctx.globalAlpha = 1;
@@ -1137,7 +1158,7 @@
       ctx.fillStyle = '#1c2a3a'; ctx.fillRect(0, 0, W, H);
       ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
       ctx.save(); ctx.beginPath(); ctx.rect(0, 0, WW, WH); ctx.clip();
-      drawBackground(); drawStations(); drawHelpers();
+      drawBackground(); drawStations(); drawTutorial(); drawHelpers();
       // Figur und Kunden nach Tiefe
       drawPlayer(); drawCounter(); drawCustomers(); drawHud(); drawFx();
       ctx.restore();
